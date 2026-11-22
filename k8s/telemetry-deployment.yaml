@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage-telemetry-collector
+  namespace: garage-telemetry
+  labels:
+    app: garage-telemetry-collector
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: garage-telemetry-collector
+  template:
+    metadata:
+      labels:
+        app: garage-telemetry-collector
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: telemetry-collector
+          image: f1-hardened-telemetry-node:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            - name: BIND_HOST
+              value: "0.0.0.0"
+            - name: BIND_PORT
+              value: "8080"
+            - name: NODE_ROLE
+              value: "garage-telemetry-collector"
+            - name: PITWALL_TOKEN_FILE
+              value: "/run/secrets/pitwall_token"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          volumeMounts:
+            - name: pitwall-secret
+              mountPath: /run/secrets
+              readOnly: true
+            - name: tmp-vol
+              mountPath: /tmp
+      volumes:
+        - name: pitwall-secret
+          secret:
+            secretName: pitwall-runtime-secret
+            defaultMode: 0400
+        - name: tmp-vol
+          emptyDir:
+            sizeLimit: 16Mi

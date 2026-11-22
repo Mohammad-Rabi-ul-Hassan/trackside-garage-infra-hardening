@@ -1,0 +1,33 @@
+| comment("=====================================================================")
+| comment("1. Unauthorized Cross-VLAN Lateral Movement (Guest/Media -> Internal)")
+| comment("=====================================================================")
+index=f1_network sourcetype=firewall OR sourcetype=docker:netfilter
+  action IN ("blocked", "drop", "denied")
+  (
+    (cidrmatch("172.30.30.0/24", src_ip) AND (cidrmatch("172.30.10.0/24", dest_ip) OR cidrmatch("172.30.20.0/24", dest_ip) OR cidrmatch("172.30.40.0/24", dest_ip)))
+    OR
+    (cidrmatch("172.30.20.0/24", src_ip) AND cidrmatch("172.30.40.0/24", dest_ip))
+  )
+| stats count AS blocked_attempts, values(dest_port) AS targeted_ports, earliest(_time) AS first_seen, latest(_time) AS last_seen BY src_ip, dest_ip
+| eval severity=if(cidrmatch("172.30.30.0/24", src_ip), "CRITICAL", "HIGH")
+| table first_seen, last_seen, severity, src_ip, dest_ip, targeted_ports, blocked_attempts
+| sort - blocked_attempts
+
+| comment("=====================================================================")
+| comment("2. Unauthorized Telemetry Token Probing / Credential Brute-Force")
+| comment("=====================================================================")
+index=f1_containers sourcetype=_json node IN ("garage-telemetry-collector", "factory-cloud-ingest")
+  event="UNAUTHORIZED_TELEMETRY_ACCESS"
+| bin _time span=5m
+| stats count AS failed_auths, values(path) AS paths BY _time, src_ip, node
+| where failed_auths >= 3
+| eval alert_name="F1_Telemetry_Unauthorized_Access_Burst"
+| table _time, alert_name, node, src_ip, failed_auths, paths
+
+| comment("=====================================================================")
+| comment("3. Container Hardening Drift (Unexpected UID or Writable RootFS)")
+| comment("=====================================================================")
+index=f1_containers sourcetype=_json node="garage-telemetry-collector"
+  (uid!=10001 OR rootfs_readonly="false")
+| eval severity="CRITICAL", alert_name="F1_Container_Hardening_Drift"
+| table _time, severity, alert_name, node, uid, rootfs_readonly

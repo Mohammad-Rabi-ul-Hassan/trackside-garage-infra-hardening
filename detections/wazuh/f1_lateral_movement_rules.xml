@@ -1,0 +1,67 @@
+<!-- F1 Trackside Garage Lateral Movement & Container Hardening Rules -->
+<group name="f1_trackside,lateral_movement,">
+
+  <!-- Base match for JSON audit logs emitted by hardened F1 telemetry nodes -->
+  <rule id="100100" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="node">^(garage-telemetry-collector|factory-cloud-ingest)$</field>
+    <description>F1 Trackside telemetry node audit event: $(event) from $(src_ip).</description>
+  </rule>
+
+  <!-- Single unauthorized access attempt against telemetry endpoint (HTTP 403) -->
+  <rule id="100101" level="10">
+    <if_sid>100100</if_sid>
+    <field name="event">^UNAUTHORIZED_TELEMETRY_ACCESS$</field>
+    <description>Unauthorized F1 telemetry access attempt from $(src_ip) on $(node) ($(path)).</description>
+    <mitre>
+      <id>T1021</id>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!-- Repeated unauthorized probes indicating token brute-force or rogue laptop -->
+  <rule id="100102" level="13" frequency="5" timeframe="60">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <description>CRITICAL: Repeated unauthorized F1 telemetry probes from $(src_ip) (5+ attempts in 60s).</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <!-- Recon/probing of unknown endpoints on sensitive trackside collectors -->
+  <rule id="100103" level="7" frequency="4" timeframe="60">
+    <if_sid>100100</if_sid>
+    <field name="event">^NOT_FOUND_PROBE$</field>
+    <same_field>src_ip</same_field>
+    <description>Potential endpoint enumeration on $(node) from $(src_ip).</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <!-- Firewall/Kernel drop showing Guest/Media VLAN attempting to reach Garage or Factory subnets -->
+  <rule id="100104" level="12">
+    <if_group>firewall</if_group>
+    <srcip>172.30.30.0/24</srcip>
+    <dstip>172.30.10.0/24</dstip>
+    <description>CRITICAL: Lateral movement blocked — Guest/Media VLAN ($(srcip)) attempted connection to Garage Telemetry VLAN ($(dstip)).</description>
+    <mitre>
+      <id>T1046</id>
+      <id>T1210</id>
+    </mitre>
+  </rule>
+
+  <!-- Firewall/Kernel drop showing Engineering VLAN attempting to bypass directly to Factory DMZ -->
+  <rule id="100105" level="12">
+    <if_group>firewall</if_group>
+    <srcip>172.30.20.0/24</srcip>
+    <dstip>172.30.40.0/24</dstip>
+    <description>CRITICAL: Policy violation — Engineering Laptop ($(srcip)) attempted direct bypass to Factory Cloud DMZ ($(dstip)).</description>
+    <mitre>
+      <id>T1021</id>
+    </mitre>
+  </rule>
+
+</group>

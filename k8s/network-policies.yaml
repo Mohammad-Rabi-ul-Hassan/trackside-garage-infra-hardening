@@ -1,0 +1,90 @@
+# 1. Default-deny all ingress & egress in garage-telemetry
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: garage-telemetry
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# 2. Allow ONLY Engineering Laptops -> Garage Telemetry (:8080) and Garage Telemetry -> Factory DMZ (:8080)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-authorized-telemetry-flows
+  namespace: garage-telemetry
+spec:
+  podSelector:
+    matchLabels:
+      app: garage-telemetry-collector
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              f1.zone: engineering-laptops
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              f1.zone: factory-cloud-dmz
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 3. Default-deny in factory-dmz + allow ONLY garage-telemetry uplink
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: factory-dmz-strict-ingress
+  namespace: factory-dmz
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              f1.zone: garage-telemetry
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# 4. Isolate guest-media from ALL private/internal CIDRs (public internet egress only)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: guest-media-strict-isolation
+  namespace: guest-media
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: garage-telemetry
+  labels:
+    f1.zone: garage-telemetry
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: engineering-workstations
+  labels:
+    f1.zone: engineering-laptops
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: guest-media
+  labels:
+    f1.zone: guest-media
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: factory-dmz
+  labels:
+    f1.zone: factory-cloud-dmz
+    pod-security.kubernetes.io/enforce: restricted
