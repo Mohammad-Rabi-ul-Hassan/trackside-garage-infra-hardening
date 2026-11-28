@@ -52,7 +52,7 @@ jobs:
           --severity ERROR
           --error
 
-  trivy:
+trivy:
     name: IaC & Container Scan (Trivy)
     runs-on: ubuntu-latest
     steps:
@@ -60,7 +60,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Trivy CLI
-        uses: aquasecurity/setup-trivy@v0.2.2
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          trivy --version
 
       - name: Scan Terraform, Kubernetes, and Dockerfiles for misconfigurations
         run: trivy config --severity HIGH,CRITICAL --exit-code 1 .
