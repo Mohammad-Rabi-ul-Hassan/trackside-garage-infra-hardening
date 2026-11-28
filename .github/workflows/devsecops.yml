@@ -1,4 +1,4 @@
-name: DevSecOps Security Pipeline
+﻿name: DevSecOps Security Pipeline
 
 on:
   push:
@@ -52,7 +52,7 @@ jobs:
           --severity ERROR
           --error
 
-trivy:
+  trivy:
     name: IaC & Container Scan (Trivy)
     runs-on: ubuntu-latest
     steps:
