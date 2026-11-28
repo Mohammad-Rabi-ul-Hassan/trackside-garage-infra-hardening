@@ -59,13 +59,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install Trivy CLI
+        uses: aquasecurity/setup-trivy@v0.2.2
+
       - name: Scan Terraform, Kubernetes, and Dockerfiles for misconfigurations
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: "config"
-          scan-ref: "."
-          severity: "HIGH,CRITICAL"
-          exit-code: "1"
+        run: trivy config --severity HIGH,CRITICAL --exit-code 1 .
 
       - name: Build hardened Alpine container images
         run: |
@@ -73,22 +71,10 @@ jobs:
           docker build -t f1-hardened-client-node:ci ./docker/client-node
 
       - name: Scan telemetry-node image for HIGH/CRITICAL CVEs
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: "f1-hardened-telemetry-node:ci"
-          format: "table"
-          severity: "HIGH,CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: trivy image --format table --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 f1-hardened-telemetry-node:ci
 
       - name: Scan client-node image for HIGH/CRITICAL CVEs
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: "f1-hardened-client-node:ci"
-          format: "table"
-          severity: "HIGH,CRITICAL"
-          ignore-unfixed: true
-          exit-code: "1"
+        run: trivy image --format table --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 f1-hardened-client-node:ci
 
   terraform-validate:
     name: Terraform Format & Validate
